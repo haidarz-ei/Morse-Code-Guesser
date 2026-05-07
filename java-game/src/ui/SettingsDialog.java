@@ -10,7 +10,7 @@ import java.awt.*;
 import java.util.*;
 
 /**
- * Popup Pengaturan — berisi toggle suara, pilihan difficulty,
+ * Popup Pengaturan — berisi pilihan level, toggle suara,
  * tabel tutorial kode morse lengkap, dan info tentang game.
  */
 public class SettingsDialog extends JDialog {
@@ -44,14 +44,14 @@ public class SettingsDialog extends JDialog {
         title.setForeground(MainMenuPanel.ACCENT_CYAN);
         header.add(title);
 
-        // ---- Tabbed Pane ----
+        // ---- Tabs ----
         JTabbedPane tabs = new JTabbedPane();
         tabs.setBackground(new Color(18, 18, 30));
         tabs.setForeground(MainMenuPanel.TEXT_WHITE);
         tabs.setFont(new Font("Arial", Font.BOLD, 13));
-        tabs.addTab("Umum",    buildGeneralTab());
-        tabs.addTab("Tutorial", buildTutorialTab());
-        tabs.addTab("Tentang", buildAboutTab());
+        tabs.addTab("Level & Suara", buildGeneralTab());
+        tabs.addTab("Tutorial",      buildTutorialTab());
+        tabs.addTab("Tentang",       buildAboutTab());
 
         // ---- Footer ----
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 12));
@@ -70,7 +70,7 @@ public class SettingsDialog extends JDialog {
     }
 
     // ---------------------------------------------------------------
-    // Tab 1: Umum
+    // Tab 1: Level & Suara
     // ---------------------------------------------------------------
 
     private JPanel buildGeneralTab() {
@@ -79,8 +79,64 @@ public class SettingsDialog extends JDialog {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(new EmptyBorder(20, 30, 20, 30));
 
-        // --- Toggle Suara ---
-        JPanel soundRow = buildRow("Suara Efek");
+        // ---- Pilih Level ----
+        JLabel levelTitle = sectionLabel("Pilih Level");
+        panel.add(levelTitle);
+        panel.add(Box.createVerticalStrut(10));
+
+        // Tiga tombol pilih level, disusun horizontal
+        JPanel levelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        levelRow.setBackground(new Color(18, 18, 30));
+        levelRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+
+        ButtonGroup levelGroup = new ButtonGroup();
+        for (GameEngine.Level lv : GameEngine.Level.values()) {
+            JToggleButton btn = buildLevelButton(lv, engine.getLevel() == lv);
+            levelGroup.add(btn);
+            btn.addActionListener(e -> engine.setLevel(lv));
+            levelRow.add(btn);
+        }
+        panel.add(levelRow);
+        panel.add(Box.createVerticalStrut(14));
+
+        // Kotak deskripsi level
+        JPanel descBox = new JPanel(new GridLayout(3, 1, 0, 4));
+        descBox.setBackground(new Color(26, 26, 46));
+        descBox.setBorder(new CompoundBorder(
+                BorderFactory.createLineBorder(new Color(50, 50, 80), 1),
+                new EmptyBorder(10, 14, 10, 14)));
+        descBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
+
+        String[][] rows = {
+            {"LV 1 — Huruf  ", "Tebak 1 huruf/angka  |  Timer 15 detik"},
+            {"LV 2 — Kata   ", "Tebak sebuah kata    |  Timer 30 detik"},
+            {"LV 3 — Kalimat", "Tebak kalimat pendek |  Timer 50 detik"},
+        };
+        Color[] lvColors = {new Color(0, 200, 150), new Color(255, 170, 0), new Color(220, 60, 120)};
+        for (int i = 0; i < rows.length; i++) {
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            row.setBackground(new Color(26, 26, 46));
+            JLabel lbl1 = new JLabel(rows[i][0]);
+            lbl1.setFont(new Font("Courier New", Font.BOLD, 12));
+            lbl1.setForeground(lvColors[i]);
+            JLabel lbl2 = new JLabel(rows[i][1]);
+            lbl2.setFont(new Font("Arial", Font.PLAIN, 12));
+            lbl2.setForeground(MainMenuPanel.TEXT_GRAY);
+            row.add(lbl1);
+            row.add(lbl2);
+            descBox.add(row);
+        }
+        panel.add(descBox);
+        panel.add(Box.createVerticalStrut(20));
+
+        // ---- Toggle Suara ----
+        JLabel soundTitle = sectionLabel("Suara Efek");
+        panel.add(soundTitle);
+        panel.add(Box.createVerticalStrut(8));
+
+        JPanel soundRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        soundRow.setBackground(new Color(18, 18, 30));
+        soundRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         JToggleButton soundToggle = new JToggleButton(engine.isSoundEnabled() ? "ON" : "OFF");
         soundToggle.setSelected(engine.isSoundEnabled());
         styleToggle(soundToggle);
@@ -90,47 +146,55 @@ public class SettingsDialog extends JDialog {
             soundToggle.setText(on ? "ON" : "OFF");
             soundToggle.setForeground(on ? new Color(50, 220, 120) : MainMenuPanel.TEXT_GRAY);
         });
-        soundRow.add(soundToggle, BorderLayout.EAST);
+        soundRow.add(soundToggle);
         panel.add(soundRow);
-        panel.add(Box.createVerticalStrut(14));
 
-        // --- Pilih Difficulty ---
-        JPanel diffRow = buildRow("Tingkat Kesulitan");
-        String[] opts = {
-                GameEngine.Difficulty.EASY.getLabel(),
-                GameEngine.Difficulty.MEDIUM.getLabel(),
-                GameEngine.Difficulty.HARD.getLabel()
-        };
-        JComboBox<String> diffCombo = new JComboBox<>(opts);
-        diffCombo.setBackground(new Color(30, 30, 54));
-        diffCombo.setForeground(Color.WHITE);
-        diffCombo.setFont(new Font("Arial", Font.PLAIN, 13));
-        diffCombo.setSelectedIndex(engine.getDifficulty().ordinal());
-        diffCombo.addActionListener(e ->
-                engine.setDifficulty(GameEngine.Difficulty.values()[diffCombo.getSelectedIndex()]));
-        diffRow.add(diffCombo, BorderLayout.EAST);
-        panel.add(diffRow);
+        // ---- Info skor ----
         panel.add(Box.createVerticalStrut(20));
-
-        // --- Info aturan ---
-        JTextArea infoArea = new JTextArea(
-                "Mudah  : 30 detik per soal\n"
-              + "Sedang : 20 detik per soal  (default)\n"
-              + "Sulit  : 10 detik per soal\n\n"
-              + "Benar  = +" + GameEngine.SCORE_CORRECT + " poin\n"
+        JTextArea scoreInfo = new JTextArea(
+                "Benar  = +" + GameEngine.SCORE_CORRECT + " poin\n"
               + "Salah  = "  + GameEngine.SCORE_WRONG   + " poin\n"
               + "Total  = "  + GameEngine.TOTAL_QUESTIONS + " soal per sesi"
         );
-        infoArea.setEditable(false);
-        infoArea.setBackground(new Color(26, 26, 46));
-        infoArea.setForeground(MainMenuPanel.TEXT_GRAY);
-        infoArea.setFont(new Font("Courier New", Font.PLAIN, 13));
-        infoArea.setBorder(new CompoundBorder(
+        scoreInfo.setEditable(false);
+        scoreInfo.setBackground(new Color(26, 26, 46));
+        scoreInfo.setForeground(MainMenuPanel.TEXT_GRAY);
+        scoreInfo.setFont(new Font("Courier New", Font.PLAIN, 13));
+        scoreInfo.setBorder(new CompoundBorder(
                 BorderFactory.createLineBorder(new Color(50, 50, 80), 1),
-                new EmptyBorder(10, 14, 10, 14)));
-        panel.add(infoArea);
+                new EmptyBorder(8, 12, 8, 12)));
+        scoreInfo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 70));
+        panel.add(scoreInfo);
 
         return panel;
+    }
+
+    /** Buat toggle button untuk pemilihan level. */
+    private JToggleButton buildLevelButton(GameEngine.Level lv, boolean selected) {
+        JToggleButton btn = new JToggleButton(lv.getLabel());
+        btn.setSelected(selected);
+        btn.setBackground(selected ? levelColor(lv) : new Color(30, 30, 54));
+        btn.setForeground(selected ? Color.BLACK : MainMenuPanel.TEXT_WHITE);
+        btn.setFont(new Font("Arial", Font.BOLD, 12));
+        btn.setFocusPainted(false);
+        btn.setBorder(BorderFactory.createLineBorder(levelColor(lv), 2));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.setPreferredSize(new Dimension(140, 38));
+        btn.addItemListener(e -> {
+            boolean sel = btn.isSelected();
+            btn.setBackground(sel ? levelColor(lv) : new Color(30, 30, 54));
+            btn.setForeground(sel ? Color.BLACK : MainMenuPanel.TEXT_WHITE);
+        });
+        return btn;
+    }
+
+    private Color levelColor(GameEngine.Level lv) {
+        switch (lv) {
+            case LEVEL_1: return new Color(0, 200, 150);
+            case LEVEL_2: return new Color(255, 170, 0);
+            case LEVEL_3: return new Color(220, 60, 120);
+            default:      return MainMenuPanel.ACCENT_CYAN;
+        }
     }
 
     // ---------------------------------------------------------------
@@ -147,7 +211,6 @@ public class SettingsDialog extends JDialog {
         hint.setForeground(MainMenuPanel.TEXT_GRAY);
         hint.setBorder(new EmptyBorder(12, 0, 8, 0));
 
-        // Buat data tabel dari MorseCode database
         Map<Character, String> fullMap = new TreeMap<>(MorseCode.getFullMap());
         String[]   columns = {"Karakter", "Kode Morse"};
         Object[][] data    = new Object[fullMap.size()][2];
@@ -195,15 +258,16 @@ public class SettingsDialog extends JDialog {
               + "Dibuat dengan: Java Swing\n"
               + "Bahasa       : Indonesia\n\n"
               + "Cara Bermain:\n"
-              + "  1. Klik MAIN di menu utama.\n"
-              + "  2. Baca kode morse yang ditampilkan.\n"
-              + "  3. Ketik 1 huruf atau angka yang sesuai.\n"
-              + "  4. Tekan SUBMIT atau Enter sebelum timer habis.\n"
-              + "  5. Kumpulkan poin sebanyak mungkin!\n\n"
-              + "Kode Morse adalah sistem komunikasi yang\n"
-              + "menggunakan titik (.) dan garis (-) untuk\n"
-              + "merepresentasikan huruf dan angka.\n\n"
-              + "Selamat bermain dan terus belajar!"
+              + "  Level 1 — Huruf :\n"
+              + "    Lihat kode morse, ketik 1 huruf/angka.\n\n"
+              + "  Level 2 — Kata  :\n"
+              + "    Lihat kode morse huruf per huruf (dipisah\n"
+              + "    spasi), ketik kata yang terbentuk.\n\n"
+              + "  Level 3 — Kalimat:\n"
+              + "    Kata dipisah tanda  /  dalam morse.\n"
+              + "    Ketik kalimat lengkap (spasi antar kata).\n\n"
+              + "Tekan SUBMIT atau Enter untuk menjawab.\n\n"
+              + "Selamat bermain!"
         );
         about.setEditable(false);
         about.setBackground(new Color(26, 26, 46));
@@ -226,19 +290,14 @@ public class SettingsDialog extends JDialog {
     // Helper
     // ---------------------------------------------------------------
 
-    /** Baris label + komponen kontrol (BorderLayout). */
-    private JPanel buildRow(String labelText) {
-        JPanel row = new JPanel(new BorderLayout(12, 0));
-        row.setBackground(new Color(18, 18, 30));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        JLabel lbl = new JLabel(labelText);
-        lbl.setFont(new Font("Arial", Font.PLAIN, 14));
-        lbl.setForeground(MainMenuPanel.TEXT_WHITE);
-        row.add(lbl, BorderLayout.WEST);
-        return row;
+    private JLabel sectionLabel(String text) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(new Font("Arial", Font.BOLD, 13));
+        lbl.setForeground(MainMenuPanel.ACCENT_CYAN);
+        lbl.setAlignmentX(LEFT_ALIGNMENT);
+        return lbl;
     }
 
-    /** Styling JToggleButton ON/OFF. */
     private void styleToggle(JToggleButton btn) {
         btn.setBackground(new Color(30, 30, 54));
         btn.setForeground(btn.isSelected() ? new Color(50, 220, 120) : MainMenuPanel.TEXT_GRAY);

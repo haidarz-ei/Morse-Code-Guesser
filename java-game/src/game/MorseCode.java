@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Database kode morse untuk huruf A-Z dan angka 0-9.
- * Menyediakan lookup dua arah: karakter -> morse dan morse -> karakter.
+ * Menyediakan lookup dua arah serta encoder untuk kata dan kalimat.
  */
 public class MorseCode {
 
@@ -17,7 +17,6 @@ public class MorseCode {
     // Map kode morse ke karakter (reverse lookup)
     private static final Map<String, Character> MORSE_TO_CHAR = new HashMap<>();
 
-    // Inisialisasi database kode morse
     static {
         // Huruf A-Z
         CHAR_TO_MORSE.put('A', ".-");
@@ -65,10 +64,14 @@ public class MorseCode {
         }
     }
 
+    // ---------------------------------------------------------------
+    // Lookup dasar
+    // ---------------------------------------------------------------
+
     /**
      * Mendapatkan kode morse dari sebuah karakter.
-     * @param c Karakter yang dicari (A-Z, 0-9)
-     * @return String kode morse, atau null jika tidak ditemukan
+     * @param c Karakter (A-Z, 0-9)
+     * @return Kode morse, atau null jika tidak ditemukan
      */
     public static String getMorse(char c) {
         return CHAR_TO_MORSE.get(Character.toUpperCase(c));
@@ -77,31 +80,77 @@ public class MorseCode {
     /**
      * Mendapatkan karakter dari kode morse.
      * @param morse String kode morse
-     * @return Karakter yang sesuai, atau null jika tidak ditemukan
+     * @return Karakter yang sesuai, atau null
      */
     public static Character getChar(String morse) {
         return MORSE_TO_CHAR.get(morse);
     }
 
+    // ---------------------------------------------------------------
+    // Encoder kata dan kalimat
+    // ---------------------------------------------------------------
+
     /**
-     * Mendapatkan semua entri kode morse sebagai list.
-     * @return List berisi semua pasangan karakter-morse
+     * Encode satu kata menjadi kode morse.
+     * Setiap huruf dipisahkan oleh satu spasi.
+     * Contoh: "HI" → ".... .."
+     *
+     * @param word Kata yang akan di-encode (huruf A-Z saja)
+     * @return String kode morse, atau null jika ada karakter tidak dikenal
+     */
+    public static String encodeWord(String word) {
+        if (word == null || word.trim().isEmpty()) return null;
+        StringBuilder sb = new StringBuilder();
+        for (char c : word.toUpperCase().toCharArray()) {
+            String morse = getMorse(c);
+            if (morse == null) return null; // Karakter tidak dikenal
+            if (sb.length() > 0) sb.append("  "); // 2 spasi antar huruf
+            sb.append(morse);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Encode kalimat (beberapa kata) menjadi kode morse.
+     * Antar huruf dipisah 2 spasi, antar kata dipisah " / ".
+     * Contoh: "HI TU" → ".... ..  /  - ..-"
+     *
+     * @param sentence Kalimat yang akan di-encode
+     * @return String kode morse lengkap
+     */
+    public static String encodeSentence(String sentence) {
+        if (sentence == null || sentence.trim().isEmpty()) return null;
+        StringBuilder sb = new StringBuilder();
+        String[] words = sentence.toUpperCase().trim().split("\\s+");
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) sb.append("  /  "); // Pemisah antar kata
+            String encoded = encodeWord(words[i]);
+            if (encoded == null) return null;
+            sb.append(encoded);
+        }
+        return sb.toString();
+    }
+
+    // ---------------------------------------------------------------
+    // Koleksi data
+    // ---------------------------------------------------------------
+
+    /**
+     * Semua entri karakter-morse.
      */
     public static List<Map.Entry<Character, String>> getAllEntries() {
         return new ArrayList<>(CHAR_TO_MORSE.entrySet());
     }
 
     /**
-     * Mendapatkan semua karakter yang tersedia (A-Z, 0-9).
-     * @return List karakter
+     * Semua karakter yang tersedia (A-Z, 0-9).
      */
     public static List<Character> getAllChars() {
         return new ArrayList<>(CHAR_TO_MORSE.keySet());
     }
 
     /**
-     * Mendapatkan seluruh map karakter ke morse (untuk referensi/tutorial).
-     * @return Salinan map karakter -> morse
+     * Seluruh map karakter -> morse (untuk referensi/tutorial).
      */
     public static Map<Character, String> getFullMap() {
         return new HashMap<>(CHAR_TO_MORSE);

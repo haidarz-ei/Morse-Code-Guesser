@@ -10,7 +10,11 @@ import java.awt.event.*;
 
 /**
  * Panel Halaman Gameplay.
- * Menampilkan kode morse, input jawaban, score, timer, dan progress soal.
+ * Menampilkan kode morse, input jawaban, skor, timer, dan progress soal.
+ * Input disesuaikan per level:
+ *   Level 1 — 1 karakter
+ *   Level 2 — 1 kata
+ *   Level 3 — kalimat (spasi diizinkan)
  */
 public class GameplayPanel extends JPanel {
 
@@ -18,21 +22,20 @@ public class GameplayPanel extends JPanel {
     private final GameEngine engine;
 
     // ---- Komponen UI ----
-    private JLabel       morseLabel;       // Tampilan kode morse besar
-    private JLabel       scoreLabel;       // Tampilan skor
-    private JLabel       timerLabel;       // Hitungan mundur
-    private JLabel       questionLabel;    // Soal ke-n dari total
-    private JLabel       feedbackLabel;    // Umpan balik benar/salah
-    private JTextField   inputField;       // Input jawaban
-    private JButton      submitButton;     // Tombol submit
-    private JProgressBar progressBar;      // Progress timer (horizontal)
-    private JProgressBar questionProgress; // Progress soal
+    private JLabel       morseLabel;
+    private JLabel       scoreLabel;
+    private JLabel       timerLabel;
+    private JLabel       questionLabel;
+    private JLabel       feedbackLabel;
+    private JLabel       hintLabel;       // Petunjuk tipe input
+    private JLabel       levelBadge;      // Badge level aktif
+    private JTextField   inputField;
+    private JButton      submitButton;
+    private JProgressBar progressBar;
+    private JProgressBar questionProgress;
 
-    // Timer Swing untuk countdown
-    private Timer countdownTimer;
-    private int   secondsLeft;
-
-    // Mencegah submit ganda dalam satu soal
+    private Timer   countdownTimer;
+    private int     secondsLeft;
     private boolean answered = false;
 
     public GameplayPanel(MainFrame frame, GameEngine eng) {
@@ -53,20 +56,35 @@ public class GameplayPanel extends JPanel {
         add(buildBottomBar(), BorderLayout.SOUTH);
     }
 
-    /** Bar atas: label soal, judul, skor, timer */
     private JPanel buildTopBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(new Color(22, 22, 40));
         bar.setBorder(new EmptyBorder(12, 20, 12, 20));
 
+        // Kiri: info soal + badge level
+        JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        leftPanel.setOpaque(false);
+
         questionLabel = new JLabel("Soal 0 / 0");
         questionLabel.setFont(new Font("Arial", Font.BOLD, 13));
         questionLabel.setForeground(MainMenuPanel.TEXT_GRAY);
 
+        levelBadge = new JLabel("LV 1");
+        levelBadge.setFont(new Font("Arial", Font.BOLD, 12));
+        levelBadge.setForeground(Color.BLACK);
+        levelBadge.setBackground(MainMenuPanel.ACCENT_CYAN);
+        levelBadge.setOpaque(true);
+        levelBadge.setBorder(new EmptyBorder(2, 8, 2, 8));
+
+        leftPanel.add(levelBadge);
+        leftPanel.add(questionLabel);
+
+        // Tengah: judul
         JLabel titleLabel = new JLabel("TEBAK KODE MORSE", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 16));
         titleLabel.setForeground(MainMenuPanel.ACCENT_CYAN);
 
+        // Kanan: skor + timer
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
         rightPanel.setOpaque(false);
 
@@ -75,19 +93,18 @@ public class GameplayPanel extends JPanel {
         scoreLabel.setForeground(new Color(50, 220, 120));
 
         timerLabel = new JLabel("00");
-        timerLabel.setFont(new Font("Courier New", Font.BOLD, 18));
+        timerLabel.setFont(new Font("Courier New", Font.BOLD, 20));
         timerLabel.setForeground(MainMenuPanel.ACCENT_CYAN);
 
         rightPanel.add(scoreLabel);
         rightPanel.add(timerLabel);
 
-        bar.add(questionLabel, BorderLayout.WEST);
-        bar.add(titleLabel,    BorderLayout.CENTER);
-        bar.add(rightPanel,    BorderLayout.EAST);
+        bar.add(leftPanel,  BorderLayout.WEST);
+        bar.add(titleLabel, BorderLayout.CENTER);
+        bar.add(rightPanel, BorderLayout.EAST);
         return bar;
     }
 
-    /** Area tengah: timer bar, kode morse, feedback, input, submit */
     private JPanel buildCenter() {
         JPanel center = new JPanel(new GridBagLayout());
         center.setBackground(MainMenuPanel.BG_COLOR);
@@ -95,7 +112,7 @@ public class GameplayPanel extends JPanel {
         gbc.gridx = 0;
         gbc.fill  = GridBagConstraints.HORIZONTAL;
 
-        // --- Timer bar (progress waktu) ---
+        // --- Progress timer ---
         progressBar = new JProgressBar(0, 100);
         progressBar.setValue(100);
         progressBar.setStringPainted(false);
@@ -104,7 +121,7 @@ public class GameplayPanel extends JPanel {
         progressBar.setBorderPainted(false);
         progressBar.setPreferredSize(new Dimension(500, 10));
         gbc.gridy  = 0;
-        gbc.insets = new Insets(18, 50, 2, 50);
+        gbc.insets = new Insets(16, 50, 2, 50);
         center.add(progressBar, gbc);
 
         // --- Progress soal ---
@@ -116,60 +133,75 @@ public class GameplayPanel extends JPanel {
         questionProgress.setBorderPainted(false);
         questionProgress.setPreferredSize(new Dimension(500, 4));
         gbc.gridy  = 1;
-        gbc.insets = new Insets(0, 50, 18, 50);
+        gbc.insets = new Insets(0, 50, 14, 50);
         center.add(questionProgress, gbc);
 
         // --- Kotak kode morse ---
-        JPanel morseBox = buildMorseBox();
-        gbc.gridy  = 2;
-        gbc.insets = new Insets(0, 50, 14, 50);
-        center.add(morseBox, gbc);
+        center.add(buildMorseBox(), new GridBagConstraints() {{
+            gridx = 0; gridy = 2; fill = HORIZONTAL;
+            insets = new Insets(0, 50, 10, 50);
+        }});
 
-        // --- Label feedback benar/salah ---
+        // --- Label feedback ---
         feedbackLabel = new JLabel(" ", SwingConstants.CENTER);
         feedbackLabel.setFont(new Font("Arial", Font.BOLD, 15));
         feedbackLabel.setForeground(new Color(50, 220, 120));
         gbc.gridy  = 3;
-        gbc.insets = new Insets(0, 50, 8, 50);
+        gbc.insets = new Insets(0, 50, 4, 50);
         center.add(feedbackLabel, gbc);
+
+        // --- Petunjuk input ---
+        hintLabel = new JLabel(" ", SwingConstants.CENTER);
+        hintLabel.setFont(new Font("Arial", Font.PLAIN, 12));
+        hintLabel.setForeground(new Color(120, 120, 160));
+        gbc.gridy  = 4;
+        gbc.insets = new Insets(0, 50, 6, 50);
+        center.add(hintLabel, gbc);
 
         // --- Input jawaban ---
         inputField = new JTextField();
-        inputField.setFont(new Font("Arial", Font.BOLD, 22));
+        inputField.setFont(new Font("Arial", Font.BOLD, 20));
         inputField.setHorizontalAlignment(JTextField.CENTER);
         inputField.setBackground(new Color(30, 30, 54));
         inputField.setForeground(Color.WHITE);
         inputField.setCaretColor(MainMenuPanel.ACCENT_CYAN);
         inputField.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(60, 60, 100), 2),
-                new EmptyBorder(10, 20, 10, 20)));
-        inputField.setPreferredSize(new Dimension(200, 52));
-        // Batasi input satu karakter dan dukung Enter untuk submit
+                new EmptyBorder(10, 16, 10, 16)));
+        inputField.setPreferredSize(new Dimension(200, 50));
         inputField.addKeyListener(new KeyAdapter() {
-            @Override public void keyTyped(KeyEvent e) {
-                if (inputField.getText().length() >= 1) e.consume();
-            }
             @Override public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) submitAnswer();
             }
+            @Override public void keyTyped(KeyEvent e) {
+                // Level 1: hanya 1 karakter, tidak boleh spasi
+                if (engine.getLevel() == GameEngine.Level.LEVEL_1) {
+                    if (inputField.getText().length() >= 1) e.consume();
+                    if (e.getKeyChar() == ' ') e.consume();
+                }
+                // Level 2: tidak boleh spasi (1 kata)
+                if (engine.getLevel() == GameEngine.Level.LEVEL_2) {
+                    if (e.getKeyChar() == ' ') e.consume();
+                }
+                // Level 3: spasi diizinkan
+            }
         });
-        gbc.gridy  = 4;
-        gbc.insets = new Insets(0, 120, 10, 120);
+        gbc.gridy  = 5;
+        gbc.insets = new Insets(0, 100, 10, 100);
         center.add(inputField, gbc);
 
         // --- Tombol Submit ---
         submitButton = new MainMenuPanel.RoundedButton("SUBMIT", MainMenuPanel.ACCENT_CYAN, Color.BLACK);
         submitButton.addActionListener(e -> submitAnswer());
-        gbc.gridy  = 5;
-        gbc.insets = new Insets(0, 120, 18, 120);
+        gbc.gridy  = 6;
+        gbc.insets = new Insets(0, 100, 16, 100);
         center.add(submitButton, gbc);
 
         return center;
     }
 
-    /** Kotak tampilan kode morse dengan border rounded. */
     private JPanel buildMorseBox() {
-        JPanel box = new JPanel(new BorderLayout(0, 6)) {
+        JPanel box = new JPanel(new BorderLayout(0, 8)) {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
@@ -185,7 +217,7 @@ public class GameplayPanel extends JPanel {
             }
         };
         box.setOpaque(false);
-        box.setBorder(new EmptyBorder(18, 30, 18, 30));
+        box.setBorder(new EmptyBorder(16, 24, 16, 24));
 
         JLabel morseTitle = new JLabel("KODE MORSE:", SwingConstants.CENTER);
         morseTitle.setFont(new Font("Arial", Font.PLAIN, 11));
@@ -193,25 +225,22 @@ public class GameplayPanel extends JPanel {
         box.add(morseTitle, BorderLayout.NORTH);
 
         morseLabel = new JLabel("", SwingConstants.CENTER);
-        morseLabel.setFont(new Font("Courier New", Font.BOLD, 52));
+        morseLabel.setFont(new Font("Courier New", Font.BOLD, 36));
         morseLabel.setForeground(MainMenuPanel.ACCENT_CYAN);
         box.add(morseLabel, BorderLayout.CENTER);
 
         return box;
     }
 
-    /** Bar bawah: tombol kembali ke menu */
     private JPanel buildBottomBar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 8));
         bar.setBackground(new Color(22, 22, 40));
-
         MainMenuPanel.RoundedButton btnMenu =
                 new MainMenuPanel.RoundedButton("< MENU", new Color(30, 30, 54),
                         MainMenuPanel.TEXT_WHITE);
         btnMenu.setPreferredSize(new Dimension(110, 36));
         btnMenu.addActionListener(e -> confirmBackToMenu());
         bar.add(btnMenu);
-
         return bar;
     }
 
@@ -219,15 +248,29 @@ public class GameplayPanel extends JPanel {
     // Logika Game
     // ---------------------------------------------------------------
 
-    /** Dipanggil dari MainFrame untuk memulai sesi baru. */
+    /** Dipanggil MainFrame saat memulai sesi baru. */
     public void startNewGame() {
         stopTimer();
         answered = false;
         updateScore();
+
+        // Update badge level
+        GameEngine.Level lv = engine.getLevel();
+        levelBadge.setText("LV " + lv.getNumber());
+        levelBadge.setBackground(levelColor(lv));
+
         showNextQuestion();
     }
 
-    /** Tampilkan soal berikutnya atau akhiri game. */
+    private Color levelColor(GameEngine.Level lv) {
+        switch (lv) {
+            case LEVEL_1: return new Color(0, 200, 150);
+            case LEVEL_2: return new Color(255, 170, 0);
+            case LEVEL_3: return new Color(220, 60, 120);
+            default:      return MainMenuPanel.ACCENT_CYAN;
+        }
+    }
+
     private void showNextQuestion() {
         answered = false;
         inputField.setEnabled(true);
@@ -237,39 +280,53 @@ public class GameplayPanel extends JPanel {
         submitButton.setEnabled(true);
         progressBar.setForeground(MainMenuPanel.ACCENT_CYAN);
 
+        // Sesuaikan ukuran font morse berdasarkan panjang konten
         boolean hasNext = engine.nextQuestion();
         if (!hasNext) {
             endGame();
             return;
         }
 
+        // Teks morse bisa panjang di Level 2 dan 3 — sesuaikan font
+        String morse = engine.getCurrentMorse();
+        morseLabel.setFont(new Font("Courier New", Font.BOLD, fontSizeForMorse(morse)));
+        morseLabel.setText(morse);
+
+        // Update hint sesuai level
+        hintLabel.setText(engine.getInputHint());
+
         // Update label soal dan progress
-        morseLabel.setText(engine.getCurrentMorse());
         questionLabel.setText("Soal " + engine.getQuestionNumber()
                 + " / " + engine.getTotalQuestions());
         int qPct = (int) (((engine.getQuestionNumber() - 1)
                 / (double) engine.getTotalQuestions()) * 100);
         questionProgress.setValue(qPct);
 
-        // Animasi fade-in pada kode morse
         animateMorseEntry();
         startTimer();
     }
 
-    /** Efek fade-in sederhana pada label morse saat soal baru muncul. */
+    /** Tentukan ukuran font morse berdasarkan panjang teks. */
+    private int fontSizeForMorse(String morse) {
+        int len = morse.length();
+        if (len <= 10) return 48;
+        if (len <= 20) return 36;
+        if (len <= 40) return 26;
+        return 18;
+    }
+
     private void animateMorseEntry() {
         morseLabel.setForeground(new Color(0, 212, 255, 40));
         Timer fade = new Timer(25, null);
         final int[] alpha = {40};
         fade.addActionListener(e -> {
-            alpha[0] = Math.min(255, alpha[0] + 30);
+            alpha[0] = Math.min(255, alpha[0] + 28);
             morseLabel.setForeground(new Color(0, 212, 255, alpha[0]));
             if (alpha[0] >= 255) fade.stop();
         });
         fade.start();
     }
 
-    /** Mulai countdown timer. */
     private void startTimer() {
         stopTimer();
         secondsLeft = engine.getTimerSeconds();
@@ -281,7 +338,8 @@ public class GameplayPanel extends JPanel {
             secondsLeft--;
             updateTimerDisplay();
             progressBar.setValue(Math.max(0, secondsLeft));
-            if (secondsLeft <= 5) {
+            // Merah jika waktu kritis (≤ 8 detik)
+            if (secondsLeft <= 8) {
                 timerLabel.setForeground(new Color(220, 80, 80));
                 progressBar.setForeground(new Color(220, 80, 80));
             }
@@ -293,35 +351,31 @@ public class GameplayPanel extends JPanel {
         countdownTimer.start();
     }
 
-    /** Hentikan timer. */
     private void stopTimer() {
         if (countdownTimer != null && countdownTimer.isRunning()) {
             countdownTimer.stop();
         }
     }
 
-    /** Refresh tampilan timer. */
     private void updateTimerDisplay() {
         timerLabel.setText(String.format("%02d", secondsLeft));
-        if (secondsLeft > 5) {
+        if (secondsLeft > 8) {
             timerLabel.setForeground(MainMenuPanel.ACCENT_CYAN);
             progressBar.setForeground(MainMenuPanel.ACCENT_CYAN);
         }
     }
 
-    /** Dipanggil saat waktu habis tanpa jawaban. */
     private void handleTimeout() {
         if (answered) return;
         answered = true;
         inputField.setEnabled(false);
         submitButton.setEnabled(false);
         showFeedback(false, "Waktu Habis! Jawaban: " + engine.getCurrentAnswer());
-        Timer delay = new Timer(1500, e -> showNextQuestion());
+        Timer delay = new Timer(1600, e -> showNextQuestion());
         delay.setRepeats(false);
         delay.start();
     }
 
-    /** Proses jawaban yang dikirim player. */
     private void submitAnswer() {
         if (answered) return;
         String input = inputField.getText().trim();
@@ -344,12 +398,11 @@ public class GameplayPanel extends JPanel {
                     + "  (" + GameEngine.SCORE_WRONG + " poin)");
         }
 
-        Timer delay = new Timer(1400, e -> showNextQuestion());
+        Timer delay = new Timer(1500, e -> showNextQuestion());
         delay.setRepeats(false);
         delay.start();
     }
 
-    /** Tampilkan pesan feedback benar/salah dengan warna. */
     private void showFeedback(boolean correct, String message) {
         feedbackLabel.setText(message);
         feedbackLabel.setForeground(correct
@@ -357,10 +410,9 @@ public class GameplayPanel extends JPanel {
                 : new Color(220, 80, 80));
     }
 
-    /** Efek getaran pada komponen saat input kosong. */
     private void shakeComponent(JComponent comp) {
-        final int origX   = comp.getLocation().x;
-        final int[] tick  = {0};
+        final int origX  = comp.getLocation().x;
+        final int[] tick = {0};
         Timer shake = new Timer(28, null);
         shake.addActionListener(e -> {
             tick[0]++;
@@ -374,12 +426,10 @@ public class GameplayPanel extends JPanel {
         shake.start();
     }
 
-    /** Refresh tampilan skor. */
     private void updateScore() {
         scoreLabel.setText("Skor: " + engine.getScore());
     }
 
-    /** Akhiri game dan tampilkan popup ScoreDialog. */
     private void endGame() {
         stopTimer();
         questionProgress.setValue(100);
@@ -388,7 +438,6 @@ public class GameplayPanel extends JPanel {
         dialog.setVisible(true);
     }
 
-    /** Konfirmasi sebelum kembali ke menu (game aktif). */
     private void confirmBackToMenu() {
         stopTimer();
         int result = JOptionPane.showConfirmDialog(
